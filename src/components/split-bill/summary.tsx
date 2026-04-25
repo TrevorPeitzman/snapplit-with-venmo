@@ -1,7 +1,8 @@
-import { UserPlus } from "lucide-react";
+import { UserPlus, CreditCard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Person, Transaction, TransactionItem } from "@/types/split-bill";
 import { useItemSharing } from "@/hooks/use-item-sharing";
+import { SettlementCard } from "./settlement-card";
 
 interface SummaryProps {
   people: Person[];
@@ -29,61 +30,102 @@ export function Summary({
     return share * (transaction.tax + transaction.tip);
   };
 
+  const getPersonTotalWithAdjustments = (personId: number) => {
+    return getPersonTotal(personId) + calculateTaxTip(personId);
+  };
+
+  const totalCents = (amount: number) => Math.round(amount * 100);
+
+  const hasAnyTotal = people.some((p) => getPersonTotalWithAdjustments(p.id) > 0);
+
   return (
-    <Card className="bg-slate-800/80 border border-slate-700/50 rounded-xl shadow-lg shadow-blue-500/5">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-white text-lg">
-          <UserPlus className="h-5 w-5 text-blue-400" /> Summary
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {people.length === 0 ? (
-          <div className="text-slate-400 text-sm mb-2">
-            Add people to see your share
-          </div>
-        ) : (
-          <div className="text-white font-semibold mb-2">Payment Summary</div>
-        )}
-        <div className="space-y-3">
-          {people.map((person) => (
-            <div
-              key={person.id}
-              data-testid={`summary-card-${person.id}`}
-              className="bg-slate-900/60 border border-slate-700/50 rounded-lg p-3 hover:bg-slate-900/80 transition-all duration-300"
-            >
-              <div className="flex items-center gap-2 mb-1">
-                <UserPlus className="h-4 w-4 text-blue-400" />
-                <span className="font-bold text-blue-400">{person.name}</span>
-                <span className="ml-auto text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-300 to-blue-400 font-semibold text-base sm:text-lg">
-                  ${(getPersonTotal(person.id) + calculateTaxTip(person.id)).toFixed(2)}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400">
-                Subtotal:{" "}
-                <span className="text-slate-200">
-                  ${getPersonTotal(person.id).toFixed(2)}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400">
-                Tax + Tip:{" "}
-                <span className="text-slate-200">
-                  ${calculateTaxTip(person.id).toFixed(2)}
-                </span>
-              </div>
-              <div className="text-xs text-slate-500 mt-1">
-                {selectedItems[person.id]?.length || 0} items selected
-                {selectedItems[person.id]?.some((itemId) =>
-                  isItemShared(itemId)
-                ) && (
-                  <span className="text-blue-400 ml-1">
-                    (including shared items)
-                  </span>
-                )}
-              </div>
+    <div className="space-y-4">
+      {/* Totals breakdown */}
+      <Card className="bg-slate-800/80 border border-slate-700/50 rounded-xl shadow-lg shadow-blue-500/5">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-white text-lg">
+            <UserPlus className="h-5 w-5 text-blue-400" /> Summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {people.length === 0 ? (
+            <div className="text-slate-400 text-sm mb-2">
+              Add people to see your share
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+          ) : (
+            <div className="text-white font-semibold mb-2">Payment Summary</div>
+          )}
+          <div className="space-y-3">
+            {people.map((person) => (
+              <div
+                key={person.id}
+                data-testid={`summary-card-${person.id}`}
+                className="bg-slate-900/60 border border-slate-700/50 rounded-lg p-3 hover:bg-slate-900/80 transition-all duration-300"
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <UserPlus className="h-4 w-4 text-blue-400" />
+                  <span className="font-bold text-blue-400">{person.name}</span>
+                  <span className="ml-auto text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-300 to-blue-400 font-semibold text-base sm:text-lg">
+                    ${getPersonTotalWithAdjustments(person.id).toFixed(2)}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400">
+                  Subtotal:{" "}
+                  <span className="text-slate-200">
+                    ${getPersonTotal(person.id).toFixed(2)}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400">
+                  Tax + Tip:{" "}
+                  <span className="text-slate-200">
+                    ${calculateTaxTip(person.id).toFixed(2)}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 mt-1">
+                  {selectedItems[person.id]?.length || 0} items selected
+                  {selectedItems[person.id]?.some((itemId) =>
+                    isItemShared(itemId)
+                  ) && (
+                    <span className="text-blue-400 ml-1">
+                      (including shared items)
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Settle up cards */}
+      {hasAnyTotal && (
+        <Card className="bg-slate-800/80 border border-slate-700/50 rounded-xl shadow-lg shadow-blue-500/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-white text-lg">
+              <CreditCard className="h-5 w-5 text-blue-400" /> Settle Up
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {!transaction.venmoHandle && (
+              <p className="text-xs text-slate-400 bg-slate-900/60 rounded-lg px-3 py-2">
+                Add your Venmo handle above to enable one-tap payment links.
+              </p>
+            )}
+            {people
+              .filter((p) => getPersonTotalWithAdjustments(p.id) > 0.005)
+              .map((person) => (
+                <SettlementCard
+                  key={person.id}
+                  personName={person.name}
+                  amountCents={totalCents(getPersonTotalWithAdjustments(person.id))}
+                  restaurant={transaction.restaurant}
+                  hostVenmoHandle={transaction.venmoHandle}
+                  participantVenmoHandle={person.venmoHandle}
+                />
+              ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
-} 
+}

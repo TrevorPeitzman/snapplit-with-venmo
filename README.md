@@ -1,85 +1,136 @@
 # Snapplit
 
-Just snap, split, and relax! Snapplit turns any receipt photo into an instant bill-splitting party. Watch expenses update in real-time as everyone picks their items - no more awkward money talks or calculator confusion. Whether it's a casual dinner or a group vacation, Snapplit makes dividing expenses as smooth as your social life should be. Simply take a photo of your receipt, and let our smart OCR do the heavy lifting while you focus on the fun.
+Just snap, split, and relax! Snapplit turns any receipt photo into an instant bill-splitting party. Watch expenses update in real-time as everyone picks their items — no more awkward money talks or calculator confusion. When you're ready to settle up, each person gets a card with a one-tap **Open Venmo** button, plus copy/share fallbacks, so the money side takes care of itself too.
 
 ![Landing Page](/public/screenshot_1.png)
 ![Split Page](/public/screenshot_2.png)
 
-
 ## Features
 
-- Modern UI built with Next.js and Tailwind CSS
-- Real-time updates and notifications
-- OCR capabilities for receipt scanning
+- Modern mobile-first UI built with Next.js 15 and Tailwind CSS
+- Real-time collaborative item selection via Supabase Realtime
+- OCR receipt scanning powered by Together AI (Llama Vision)
 - Background job processing with Trigger.dev
+- **Venmo settlement cards** — best-effort deep links plus Copy amount / Copy note / Share request / Mark paid fallbacks
+- PWA manifest for Add to Home Screen on iPhone
+- Single-command Docker Compose deployment
 
 ## Tech Stack
 
-- **Framework**: Next.js 15.3.2
+- **Framework**: Next.js 15.3.2 (App Router, standalone output)
 - **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Database**: Supabase with Drizzle ORM
+- **Styling**: Tailwind CSS v4
+- **Database**: PostgreSQL via Drizzle ORM
+- **Realtime**: Supabase Realtime
 - **Background Jobs**: Trigger.dev
-- **AI Integration**: Together AI
+- **AI / OCR**: Together AI (Llama Vision)
 
+---
 
-## Prerequisites
+## Quick start with Docker Compose
 
-- Node.js (Latest LTS version recommended)
-- pnpm (v10.11.0 or later)
-- Supabase account
-- Trigger.dev account
-- Together AI API key
+The fastest way to run Snapplit locally:
 
-## Getting Started
-
-1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/split-bill.git
-cd split-bill
+cp .env.example .env
+# Fill in NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
+# TOGETHER_API_KEY, and optionally TRIGGER_API_KEY in .env
+
+docker compose up -d
 ```
 
-2. Install dependencies:
+The app will be available at **http://localhost:3000**.
+
+PostgreSQL data is stored in the `pg_data` Docker volume and survives restarts.  
+The schema is created automatically on first start from `docker/init.sql`.
+
+### Stopping
+
 ```bash
+docker compose down          # keep data
+docker compose down -v       # also remove the postgres volume
+```
+
+---
+
+## Local development (without Docker)
+
+### Prerequisites
+
+- Node.js LTS
+- pnpm v10.11.0+
+- A Supabase project (for realtime subscriptions)
+- Together AI API key (for OCR)
+- Trigger.dev account (optional — only needed for background OCR jobs)
+
+### Setup
+
+```bash
+git clone https://github.com/trevorpeitzman/snapplit-with-venmo.git
+cd snapplit-with-venmo
 pnpm install
-```
 
-3. Set up environment variables:
-Create a `.env` file in the root directory with the following variables:
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-TRIGGER_API_KEY=your_trigger_api_key
-TOGETHER_API_KEY=your_together_api_key
-```
+cp .env.example .env
+# Edit .env with your credentials
 
-4. Run the development server:
-```bash
 pnpm dev
 ```
 
-This will start both the Next.js development server and Trigger.dev worker.
+Open [http://localhost:3000](http://localhost:3000).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the application.
+`pnpm dev` starts both the Next.js dev server and the Trigger.dev worker.
 
-## Available Scripts
+---
 
-- `pnpm dev` - Start development server with Trigger.dev worker
-- `pnpm build` - Build the application for production
-- `pnpm start` - Start the production server
-- `pnpm lint` - Run ESLint
-- `pnpm test` - Run unit tests
-- `pnpm trigger:dev` - Start Trigger.dev worker in development mode
+## Venmo integration
 
-## Live Demo
+Venmo settlement is a **best-effort UX handoff** — not an official API integration.
 
-Visit the live application at [snapplit.com](https://snapplit.com)
+1. The host enters their Venmo handle in the bill's header field.
+2. Once items are assigned and totals are calculated, a **Settle Up** section appears in the Summary panel.
+3. Each person's card shows:
+   - Amount owed
+   - **Open Venmo** — opens a pre-filled Venmo universal link (behavior varies by app version)
+   - **Copy amount** / **Copy note** — clipboard fallbacks
+   - **Share request** — Web Share API with copy fallback
+   - **Mark paid** — local status toggle
 
+> Venmo prefill behavior may change over time. The app never blocks settlement on Venmo link success — copy/share fallbacks are always visible.
+
+---
+
+## Available scripts
+
+| Command | Description |
+|---|---|
+| `pnpm dev` | Start Next.js + Trigger.dev worker |
+| `pnpm build` | Production build |
+| `pnpm start` | Start production server |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Jest unit tests |
+| `pnpm trigger:dev` | Trigger.dev worker only |
+
+---
+
+## Deploying behind a reverse proxy
+
+The app listens on port 3000 and respects standard forwarded-headers (`X-Forwarded-Proto`, etc.).  
+Set `NEXT_PUBLIC_BASE_URL` in your `.env` to the public HTTPS URL for correct share links.
+
+Example Caddy config:
+
+```caddyfile
+snapplit.example.com {
+  reverse_proxy app:3000
+}
+```
+
+---
 
 ## Contributing
 
-Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) before submitting a Pull Request.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a Pull Request.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).

@@ -22,8 +22,8 @@ const paramsSchema = z.object({
 
 export default async function SplitBillPage({ params }: PageProps) {
   const { id: transactionId } = await params;
- 
-  const parsedParams = paramsSchema.safeParse({id: transactionId});
+
+  const parsedParams = paramsSchema.safeParse({ id: transactionId });
   if (!parsedParams.success) {
     notFound();
   }
@@ -34,9 +34,9 @@ export default async function SplitBillPage({ params }: PageProps) {
       lineItems: true,
       participants: {
         with: {
-          participantItems: true
-        }
-      }
+          participantItems: true,
+        },
+      },
     },
   });
 
@@ -52,18 +52,22 @@ export default async function SplitBillPage({ params }: PageProps) {
         date: transaction.createdAt?.toLocaleDateString() || new Date().toLocaleDateString(),
         tax: Number(transaction.tax || 0),
         tip: Number(transaction.tip || 0),
+        venmoHandle: transaction.venmoHandle ?? undefined,
         items: transaction.lineItems.map((item: LineItem) => ({
           id: item.id,
           description: item.description || "Unknown Item",
           amount: Number(item.amount),
         })),
-        participants: transaction.participants.map((participant: Participant & { participantItems: ParticipantItem[] }) => ({
-          id: participant.id,
-          name: participant.name || "Unknown Person",
-          items: participant.participantItems
-            .filter((pi) => pi.isSelected && pi.lineItemId !== null)
-            .map((pi) => pi.lineItemId as number),
-        })),
+        participants: transaction.participants.map(
+          (participant: Participant & { participantItems: ParticipantItem[] }) => ({
+            id: participant.id,
+            name: participant.name || "Unknown Person",
+            venmoHandle: participant.venmoHandle ?? undefined,
+            items: participant.participantItems
+              .filter((pi) => pi.isSelected && pi.lineItemId !== null)
+              .map((pi) => pi.lineItemId as number),
+          })
+        ),
       }}
     />
   );

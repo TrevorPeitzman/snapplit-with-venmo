@@ -7,7 +7,7 @@ import { debounce } from "lodash";
 
 interface BillInfoProps {
   transaction: Transaction;
-  onUpdate?: (updates: { tax?: number; tip?: number }) => void;
+  onUpdate?: (updates: { tax?: number; tip?: number; venmoHandle?: string }) => void;
 }
 
 export function BillInfo({ transaction, onUpdate }: BillInfoProps) {
@@ -15,6 +15,7 @@ export function BillInfo({ transaction, onUpdate }: BillInfoProps) {
   const [editingTip, setEditingTip] = useState(false);
   const [tempTax, setTempTax] = useState(transaction.tax);
   const [tempTip, setTempTip] = useState(transaction.tip);
+  const [venmoHandle, setVenmoHandle] = useState(transaction.venmoHandle ?? "");
 
   const debouncedTaxUpdate = useMemo(
     () => debounce((value: number) => onUpdate?.({ tax: value }), 500),
@@ -22,6 +23,10 @@ export function BillInfo({ transaction, onUpdate }: BillInfoProps) {
   );
   const debouncedTipUpdate = useMemo(
     () => debounce((value: number) => onUpdate?.({ tip: value }), 500),
+    [onUpdate]
+  );
+  const debouncedVenmoUpdate = useMemo(
+    () => debounce((value: string) => onUpdate?.({ venmoHandle: value }), 600),
     [onUpdate]
   );
 
@@ -33,7 +38,7 @@ export function BillInfo({ transaction, onUpdate }: BillInfoProps) {
           {transaction.restaurant}
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-slate-900/60 rounded-lg p-3 hover:bg-slate-900/80 transition-colors">
             <div className="text-xs text-slate-400 mb-1 flex items-center gap-1">
@@ -111,7 +116,23 @@ export function BillInfo({ transaction, onUpdate }: BillInfoProps) {
             </div>
           </div>
         </div>
+
+        {/* Host Venmo handle */}
+        <div className="bg-slate-900/60 rounded-lg p-3">
+          <div className="text-xs text-slate-400 mb-1.5">
+            Your Venmo handle (so others can pay you)
+          </div>
+          <Input
+            value={venmoHandle}
+            onChange={(e) => {
+              setVenmoHandle(e.target.value);
+              debouncedVenmoUpdate(e.target.value.trim());
+            }}
+            placeholder="@yourhandle (optional)"
+            className="bg-slate-800/60 border border-slate-700/50 text-white placeholder:text-slate-500 rounded-lg focus:border-blue-500/50 focus:ring-blue-500/20 transition-all text-sm h-9"
+          />
+        </div>
       </CardContent>
     </Card>
   );
-} 
+}

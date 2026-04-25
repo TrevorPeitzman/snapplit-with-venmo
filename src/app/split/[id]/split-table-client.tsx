@@ -29,13 +29,13 @@ export default function SplitBillClient({
   const [editingItem, setEditingItem] = useState<TransactionItem | null>(null);
   const [isToggling, setIsToggling] = useState(false);
 
-  const addPerson = async (name: string) => {
+  const addPerson = async (name: string, venmoHandle?: string) => {
     try {
       const { error } = await supabase.from("participants").insert({
         transaction_id: transaction.id,
         name,
+        venmo_handle: venmoHandle ?? null,
       });
-
       if (error) throw error;
     } catch (err) {
       console.error("Error adding person:", err);
@@ -49,7 +49,6 @@ export default function SplitBillClient({
         description: name,
         amount: price,
       });
-
       if (error) throw error;
     } catch (err) {
       console.error("Error adding item:", err);
@@ -57,7 +56,7 @@ export default function SplitBillClient({
   };
 
   const toggleItem = async (personId: number, itemId: number) => {
-    if (isToggling) return; 
+    if (isToggling) return;
 
     setIsToggling(true);
     const isCurrentlySelected = selectedItems[personId]?.includes(itemId);
@@ -76,7 +75,6 @@ export default function SplitBillClient({
           .from("participant_items")
           .update({ is_selected: false })
           .match({ participant_id: personId, line_item_id: itemId });
-
         if (error) throw error;
       } else {
         const { error } = await supabase.from("participant_items").insert({
@@ -84,7 +82,6 @@ export default function SplitBillClient({
           line_item_id: itemId,
           is_selected: true,
         });
-
         if (error) throw error;
       }
     } catch (err) {
@@ -113,12 +110,8 @@ export default function SplitBillClient({
     try {
       const { error } = await supabase
         .from("line_items")
-        .update({
-          description: newName,
-          amount: newPrice,
-        })
+        .update({ description: newName, amount: newPrice })
         .eq("id", itemId);
-
       if (error) throw error;
       setEditingItem(null);
     } catch (err) {
@@ -130,28 +123,31 @@ export default function SplitBillClient({
     setEditingItem(null);
   };
 
-  const handleUpdateTaxTip = async (updates: {
+  const handleUpdateBill = async (updates: {
     tax?: number;
     tip?: number;
+    venmoHandle?: string;
   }) => {
     try {
+      const dbUpdates: Record<string, unknown> = {};
+      if (updates.tax !== undefined) dbUpdates.tax = updates.tax;
+      if (updates.tip !== undefined) dbUpdates.tip = updates.tip;
+      if (updates.venmoHandle !== undefined) dbUpdates.venmo_handle = updates.venmoHandle;
+
       const { error } = await supabase
         .from("transactions")
-        .update({
-          tax: updates.tax,
-          tip: updates.tip,
-        })
+        .update(dbUpdates)
         .eq("id", transaction.id);
-
       if (error) throw error;
 
       setTransaction((prev) => ({
         ...prev,
         tax: updates.tax ?? prev.tax,
         tip: updates.tip ?? prev.tip,
+        venmoHandle: updates.venmoHandle !== undefined ? updates.venmoHandle : prev.venmoHandle,
       }));
     } catch (err) {
-      console.error("Error updating tax/tip:", err);
+      console.error("Error updating bill:", err);
     }
   };
 
@@ -171,7 +167,7 @@ export default function SplitBillClient({
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 space-y-4">
-            <BillInfo transaction={transaction} onUpdate={handleUpdateTaxTip} />
+            <BillInfo transaction={transaction} onUpdate={handleUpdateBill} />
             <PeopleManagement people={people} onAddPerson={addPerson} />
             <ItemSelection
               items={editedItems}

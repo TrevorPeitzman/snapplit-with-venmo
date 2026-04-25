@@ -25,6 +25,7 @@ export const transactions = pgTable("transactions", {
   totalAmount: decimal("total_amount", { precision: 10, scale: 2 }),
   tax: decimal("tax", { precision: 10, scale: 2 }).default("0"),
   tip: decimal("tip", { precision: 10, scale: 2 }).default("0"),
+  venmoHandle: varchar("venmo_handle"),
   status: transactionStatusEnum("status").default("active"),
 });
 
@@ -41,6 +42,7 @@ export const participants = pgTable("participants", {
   transactionId: uuid("transaction_id").references(() => transactions.id),
   name: varchar("name"),
   email: varchar("email"),
+  venmoHandle: varchar("venmo_handle"),
   joinedAt: timestamp("joined_at").defaultNow(),
 });
 
