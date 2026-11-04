@@ -13,7 +13,7 @@ import {
   Utensils,
   DollarSign,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { createBill, splitUrl } from "@/lib/bills";
 import { Header } from "@/components/split-bill/header";
 
 interface BillItem {
@@ -90,43 +90,15 @@ export default function ManualEntryPage() {
 
     setIsLoading(true);
     try {
-      // Create transaction
-      const { data: transaction, error: transactionError } = await supabase
-        .from("transactions")
-        .insert({
-          restaurant,
-          tax: parseFloat(tax) || 0,
-          tip: parseFloat(tip) || 0,
-        })
-        .select()
-        .single();
+      const transactionId = await createBill({
+        restaurant,
+        tax: parseFloat(tax) || 0,
+        tip: parseFloat(tip) || 0,
+        items,
+        participants,
+      });
 
-      if (transactionError) throw transactionError;
-
-      // Create line items
-      const { error: itemsError } = await supabase.from("line_items").insert(
-        items.map((item) => ({
-          transaction_id: transaction.id,
-          description: item.name,
-          amount: item.price.toString(),
-        }))
-      );
-
-      if (itemsError) throw itemsError;
-
-      // Create participants
-      const { error: participantsError } = await supabase
-        .from("participants")
-        .insert(
-          participants.map((participant) => ({
-            transaction_id: transaction.id,
-            name: participant.name,
-          }))
-        );
-
-      if (participantsError) throw participantsError;
-
-      router.push(`/split/${transaction.id}`);
+      router.push(splitUrl(transactionId));
     } catch (error) {
       console.error("Error creating bill:", error);
       alert("Failed to create bill. Please try again.");

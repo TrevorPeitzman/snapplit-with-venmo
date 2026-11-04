@@ -19,7 +19,7 @@ export default function Home() {
       icon: <Share2 className="h-8 w-8 text-purple-500" />,
       title: "Instant Shareable Session",
       description:
-        "A new session is created with the items, generating a unique, shareable URL (e.g., /split/[id]).",
+        "A new session is created with the items, generating a unique, shareable URL (e.g., /split?id=...).",
     },
     {
       icon: <ListChecks className="h-8 w-8 text-yellow-500" />,

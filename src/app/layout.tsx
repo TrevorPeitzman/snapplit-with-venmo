@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next"
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,7 +16,7 @@ export const metadata: Metadata = {
   title: "Snapplit",
   description: "Split Bills, Not Friendships.",
   icons: {
-    icon: '/favicon.png',
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon.png`,
   },
 };
 
@@ -32,7 +31,6 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white`}
       >
         {children}
-        {process.env.NODE_ENV === "production" && <Analytics />}
       </body>
     </html>
   );

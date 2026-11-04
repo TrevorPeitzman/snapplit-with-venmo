@@ -1,47 +1,33 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useRealtimeRun } from "@trigger.dev/react-hooks";
-import { TaskOutput } from "@/types/task";
-import { parseReceiptTask } from "@/app/api/actions";
+import { createBill, parseReceiptImage, splitUrl } from "@/lib/bills";
 
 export function useReceiptProcessing() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [taskOutput, setTaskOutput] = useState<TaskOutput | null>(null);
-
-
-  useRealtimeRun(taskOutput?.runId, {
-    accessToken: taskOutput?.publicAccessToken,
-    enabled: !!taskOutput?.runId,
-    onComplete: (run) => {
-      if (run.output?.transactionId) {
-        router.push(`/split/${run.output?.transactionId}`);
-      } else {
-        setIsLoading(false);
-        setError("Failed to parse receipt");
-      }
-    },
-  });
 
   const processReceipt = async (base64Image: string) => {
     setIsLoading(true);
     setError(null);
-    setTaskOutput(null);
     try {
-      const taskOutput = await parseReceiptTask(base64Image);
-      if (taskOutput?.handle) {
-        setTaskOutput({
-          runId: taskOutput.handle.id,
-          publicAccessToken: taskOutput.handle.publicAccessToken,
-        });
-      }
+      const receipt = await parseReceiptImage(base64Image);
+      const transactionId = await createBill({
+        restaurant: receipt.restaurant,
+        tax: receipt.tax,
+        tip: receipt.tip,
+        total: receipt.total,
+        items: receipt.items,
+      });
+      router.push(splitUrl(transactionId));
     } catch (error) {
+      console.error("Error processing receipt:", error);
       setError(
-        error instanceof Error
+        error instanceof Error && error.message
           ? error.message
-          : "An error occurred during processing"
+          : "Failed to parse receipt"
       );
+      setIsLoading(false);
     }
   };
 

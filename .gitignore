@@ -40,4 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.trigger
+# supabase
+supabase/.env
+supabase/.temp

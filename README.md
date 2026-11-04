@@ -11,32 +11,40 @@ Just snap, split, and relax! Snapplit turns any receipt photo into an instant bi
 - Modern UI built with Next.js and Tailwind CSS
 - Real-time updates and notifications
 - OCR capabilities for receipt scanning
-- Background job processing with Trigger.dev
+- Runs as a fully static site (e.g. GitHub Pages) with Supabase as the only backend
 
 ## Tech Stack
 
-- **Framework**: Next.js 15.3.2
+- **Framework**: Next.js 15.3.2 (static export)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
-- **Database**: Supabase with Drizzle ORM
-- **Background Jobs**: Trigger.dev
-- **AI Integration**: Together AI
+- **Database & Realtime**: Supabase (schema managed with Drizzle Kit)
+- **Receipt parsing**: Supabase Edge Function calling Together AI
+- **Hosting**: GitHub Pages (any static host works)
 
+## How it works
+
+The browser talks to Supabase directly with the public anon key for everything
+except receipt parsing. Parsing needs a secret Together AI key, so it runs in the
+`parse-receipt` Supabase Edge Function (`supabase/functions/parse-receipt`). The
+function returns the parsed receipt and the browser saves the bill.
+
+Because the site is static, bills live at `/split/?id=<uuid>` instead of
+`/split/<uuid>`.
 
 ## Prerequisites
 
 - Node.js (Latest LTS version recommended)
 - pnpm (v10.11.0 or later)
-- Supabase account
-- Trigger.dev account
+- Supabase account and the [Supabase CLI](https://supabase.com/docs/guides/cli)
 - Together AI API key
 
 ## Getting Started
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/split-bill.git
-cd split-bill
+git clone https://github.com/TrevorPeitzman/snapplit-with-venmo.git
+cd snapplit-with-venmo
 ```
 
 2. Install dependencies:
@@ -44,32 +52,59 @@ cd split-bill
 pnpm install
 ```
 
-3. Set up environment variables:
-Create a `.env` file in the root directory with the following variables:
+3. Create the database tables (only needed once). `DATABASE_URL` is your Supabase
+Postgres connection string; it is used only by this command, never by the app:
+```bash
+DATABASE_URL=your_database_url npx drizzle-kit push
+```
+Make sure Realtime is enabled for the `line_items`, `participants` and
+`participant_items` tables, and that your row level security policies let the
+anon role read and write the tables the app uses.
+
+4. Deploy the receipt-parsing Edge Function and give it your Together AI key:
+```bash
+supabase link --project-ref your_project_ref
+supabase secrets set TOGETHER_API_KEY=your_together_api_key
+supabase functions deploy parse-receipt
+```
+Optionally set `TOGETHER_MODEL` to use a different Together vision model. If your
+project uses the newer `sb_publishable_...` keys instead of the JWT anon key,
+deploy with `--no-verify-jwt`.
+
+5. Create a `.env.local` file in the root directory:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-TRIGGER_API_KEY=your_trigger_api_key
-TOGETHER_API_KEY=your_together_api_key
 ```
 
-4. Run the development server:
+6. Run the development server:
 ```bash
 pnpm dev
 ```
 
-This will start both the Next.js development server and Trigger.dev worker.
-
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the application.
+
+To run the Edge Function locally instead, put `TOGETHER_API_KEY=...` in
+`supabase/.env` and run `pnpm functions:serve` (requires `supabase start`).
+
+## Deploying to GitHub Pages
+
+1. In the repository settings, under **Pages**, set **Source** to **GitHub Actions**.
+2. Under **Settings > Secrets and variables > Actions > Variables**, add
+   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually).
+
+The workflow in `.github/workflows/deploy-pages.yml` builds the static site into
+`out/` with the right base path and publishes it.
 
 ## Available Scripts
 
-- `pnpm dev` - Start development server with Trigger.dev worker
-- `pnpm build` - Build the application for production
-- `pnpm start` - Start the production server
+- `pnpm dev` - Start development server
+- `pnpm build` - Build the static site into `out/`
+- `pnpm start` - Serve the built `out/` folder locally
 - `pnpm lint` - Run ESLint
 - `pnpm test` - Run unit tests
-- `pnpm trigger:dev` - Start Trigger.dev worker in development mode
+- `pnpm functions:serve` - Run the `parse-receipt` Edge Function locally
 
 ## Live Demo
 
